@@ -12,7 +12,8 @@ import ExpandableText from "@/components/suite/ExpandableText";
 import HouseRules from "@/components/suite/HouseRules";
 import SuiteLocation from "@/components/suite/SuiteLocation";
 import SuitePhotos from "@/components/suite/SuitePhotos";
-import { getSuite, relatedSuites, suites } from "@/lib/suites";
+import { getSuite as getStaticSuite, relatedSuites, suites } from "@/lib/suites";
+import { withLivePrice } from "@/lib/live-prices";
 import { parseStay, stayQuery } from "@/lib/stay";
 
 /** Brass-ruled section label used throughout the site. */
@@ -30,7 +31,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps<"/suites/[slug]">): Promise<Metadata> {
-  const suite = getSuite((await params).slug);
+  const suite = getStaticSuite((await params).slug);
   if (!suite) return {};
   return {
     title: `Suite ${suite.unit} — ${suite.title}`,
@@ -40,12 +41,13 @@ export async function generateMetadata({ params }: PageProps<"/suites/[slug]">):
 }
 
 export default async function SuitePage({ params, searchParams }: PageProps<"/suites/[slug]">) {
-  const suite = getSuite((await params).slug);
-  if (!suite) notFound();
+  const found = getStaticSuite((await params).slug);
+  if (!found) notFound();
+  const suite = await withLivePrice(found);
   // Dates and guests searched for earlier, so the booking card starts filled in.
   const stay = parseStay(await searchParams);
 
-  const related = relatedSuites(suite);
+  const related = await Promise.all(relatedSuites(found).map(async (r) => ({ ...r, suite: await withLivePrice(r.suite) })));
 
   const specs = [
     { icon: Users, value: suite.guests, label: suite.guests > 1 ? "Guests" : "Guest" },

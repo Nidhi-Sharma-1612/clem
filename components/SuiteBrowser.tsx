@@ -21,11 +21,14 @@ export default function SuiteBrowser({
   suites,
   initialGuests,
   hasDates,
+  availability,
   query = "",
 }: {
   suites: Suite[];
   initialGuests?: number;
   hasDates: boolean;
+  /** Slugs free for the searched dates; "off" = not connected, "error" = couldn't check. */
+  availability?: string[] | "off" | "error";
   /** The visitor's search, passed on to each suite page. */
   query?: string;
 }) {
@@ -38,7 +41,8 @@ export default function SuiteBrowser({
       (s) =>
         (size === "all" || String(s.bedrooms) === size) &&
         (!floor || s.floor === floor) &&
-        (!initialGuests || s.guests >= initialGuests),
+        (!initialGuests || s.guests >= initialGuests) &&
+        (!Array.isArray(availability) || availability.includes(s.slug)),
     );
     const by: Record<Sort, (a: Suite, b: Suite) => number> = {
       unit: (a, b) => a.unit.localeCompare(b.unit),
@@ -47,7 +51,7 @@ export default function SuiteBrowser({
       rating: (a, b) => b.rating * Math.min(b.reviews, 1) - a.rating * Math.min(a.reviews, 1) || b.reviews - a.reviews,
     };
     return [...out].sort(by[sort]);
-  }, [suites, size, floor, sort, initialGuests]);
+  }, [suites, size, floor, sort, initialGuests, availability]);
 
   const groups =
     sort === "unit" && floor === 0 && list.length > 0
@@ -128,7 +132,13 @@ export default function SuiteBrowser({
       {hasDates && (
         <p className="mt-6 flex items-center gap-3 border-l-2 border-brass-500 bg-bone px-5 py-4 text-sm text-ink-500">
           <Info size={16} className="shrink-0 text-brass-700" />
-          Live availability for your dates is coming soon. For now, choose a suite and we&rsquo;ll confirm your dates.
+          {Array.isArray(availability)
+            ? availability.length
+              ? `Showing only suites that are free for every night of your stay — ${availability.length} of ${suites.length} available.`
+              : "Every suite is booked for those dates. Try nearby dates, or contact us and we’ll help."
+            : availability === "error"
+              ? "We couldn’t check live availability just now — each suite page will confirm your dates."
+              : "Choose a suite and we’ll confirm your dates."}
         </p>
       )}
 

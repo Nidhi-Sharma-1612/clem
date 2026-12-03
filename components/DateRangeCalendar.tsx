@@ -12,13 +12,15 @@ import {
   isSameDay,
   nightsBetween,
   startOfDay,
+  toISODate,
 } from "@/lib/date";
 
 const weekdays = ["S", "M", "T", "W", "T", "F", "S"];
 
 /**
- * Phase 1: every future date is selectable. Phase 2 passes blocked dates from
- * the Hostaway calendar via `isBlocked`.
+ * Pass `blockedNights` (yyyy-mm-dd, from the Hostaway calendar) to grey out
+ * booked nights. A booked night can't be a check-in, but the morning it starts
+ * can still be a check-out.
  */
 export default function DateRangeCalendar({
   checkIn,
@@ -27,6 +29,7 @@ export default function DateRangeCalendar({
   onDone,
   singleMonth = false,
   isBlocked,
+  blockedNights,
 }: {
   checkIn: Date | null;
   checkOut: Date | null;
@@ -34,6 +37,7 @@ export default function DateRangeCalendar({
   onDone?: () => void;
   singleMonth?: boolean;
   isBlocked?: (d: Date) => boolean;
+  blockedNights?: Set<string>;
 }) {
   const today = startOfDay(new Date());
   // Late in the month, open on next month so guests don't land on a page of crossed-out days.
@@ -48,6 +52,13 @@ export default function DateRangeCalendar({
     if (!checkIn || checkOut || !isAfter(d, checkIn)) onChange(d, null);
     else onChange(checkIn, d);
   }
+
+  // While choosing check-out, nothing past the first booked night after check-in can be picked.
+  const choosingOut = !!checkIn && !checkOut;
+  const firstBlocked =
+    choosingOut && blockedNights?.size
+      ? [...blockedNights].filter((n) => n >= toISODate(checkIn)).sort()[0] ?? null
+      : null;
 
   const rangeEnd = checkOut ?? (checkIn && hover && isAfter(hover, checkIn) ? hover : null);
   const status =
@@ -72,7 +83,14 @@ export default function DateRangeCalendar({
         <div className="mt-2 grid grid-cols-7 gap-y-1">
           {days.map(({ date, isCurrentMonth }, i) => {
             if (!isCurrentMonth) return <span key={i} />;
-            const disabled = isBefore(date, today) || !!isBlocked?.(date);
+            const iso = toISODate(date);
+            const nightBooked = !!blockedNights?.has(iso);
+            const disabled =
+              isBefore(date, today) ||
+              !!isBlocked?.(date) ||
+              (choosingOut && isAfter(date, checkIn!)
+                ? !!firstBlocked && iso > firstBlocked
+                : nightBooked);
             const isEdge = isSameDay(date, checkIn) || isSameDay(date, rangeEnd);
             const inRange = checkIn && rangeEnd && isAfter(date, checkIn) && isBefore(date, rangeEnd);
             return (

@@ -6,13 +6,19 @@ import Intro from "@/components/home/Intro";
 import LocationTeaser from "@/components/home/LocationTeaser";
 import Testimonials from "@/components/home/Testimonials";
 import WhyStay from "@/components/home/WhyStay";
+import { withLivePrices } from "@/lib/live-prices";
+import { featuredSuites } from "@/lib/suites";
 
-export default function Home() {
+// Re-render at most hourly so live "from" prices stay current.
+export const revalidate = 3600;
+
+export default async function Home() {
+  const featured = await withLivePrices(featuredSuites);
   return (
     <>
       <Hero />
       <Intro />
-      <FeaturedSuites />
+      <FeaturedSuites suites={featured} />
       <WhyStay />
       <BookDirect />
       <Testimonials />

@@ -6,6 +6,9 @@ import SuiteBrowser from "@/components/SuiteBrowser";
 import { photos } from "@/lib/photos";
 import { suites } from "@/lib/suites";
 import { parseStay, stayQuery } from "@/lib/stay";
+import { availableSuiteSlugs } from "@/lib/booking";
+import { hostawayConfigured } from "@/lib/hostaway";
+import { withLivePrices } from "@/lib/live-prices";
 
 export const metadata: Metadata = {
   title: "Suites",
@@ -25,6 +28,15 @@ const features = [
 export default async function SuitesPage({ searchParams }: PageProps<"/suites">) {
   const stay = parseStay(await searchParams);
   const { guests, checkIn, checkOut } = stay;
+  // Live availability for the searched dates: a list of free suites, "error" if Hostaway
+  // couldn't be reached, or "off" when it isn't configured.
+  const availability =
+    checkIn && checkOut
+      ? hostawayConfigured()
+        ? ((await availableSuiteSlugs(checkIn, checkOut)) ?? ("error" as const))
+        : ("off" as const)
+      : undefined;
+  const liveSuites = await withLivePrices(suites);
 
   return (
     <>
@@ -49,7 +61,7 @@ export default async function SuitesPage({ searchParams }: PageProps<"/suites">)
         </ul>
       </div>
 
-      <SuiteBrowser suites={suites} initialGuests={guests} hasDates={!!(checkIn && checkOut)} query={stayQuery(stay)} />
+      <SuiteBrowser suites={liveSuites} initialGuests={guests} hasDates={!!(checkIn && checkOut)} availability={availability} query={stayQuery(stay)} />
 
       <CtaBand heading="Weekend away, work trip or a *longer* stay." image={photos.bedroom316} />
     </>

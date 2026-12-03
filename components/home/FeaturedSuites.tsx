@@ -4,9 +4,10 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import SuiteCard from "@/components/SuiteCard";
 import { Reveal, SplitText } from "@/components/motion";
-import { featuredSuites, suites } from "@/lib/suites";
+import { suites, type Suite } from "@/lib/suites";
 
-export default function FeaturedSuites() {
+/** `featured`: the featured suites, with live "from" prices from the server. */
+export default function FeaturedSuites({ suites: featured }: { suites: Suite[] }) {
   return (
     <section id="featured" className="grain relative overflow-hidden bg-ink py-24 text-white lg:py-32">
       <div className="relative mx-auto max-w-[1440px] px-5 sm:px-8">
@@ -33,7 +34,7 @@ export default function FeaturedSuites() {
 
         {/* Phones: swipeable row. Tablet and up: grid. */}
         <div className="no-scrollbar -mx-5 mt-14 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-5 px-5 pb-2 sm:mx-0 sm:mt-16 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-16 sm:overflow-visible sm:px-0 lg:mt-20 lg:grid-cols-3">
-          {featuredSuites.map((suite, i) => (
+          {featured.map((suite, i) => (
             <SuiteCard
               key={suite.slug}
               suite={suite}

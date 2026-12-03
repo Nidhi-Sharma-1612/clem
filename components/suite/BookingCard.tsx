@@ -1,17 +1,23 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Minus, Plus, Star, Users } from "lucide-react";
+import { ArrowRight, Info, Loader2, Lock, Minus, Plus, Star, Users } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import DateRangeCalendar from "@/components/DateRangeCalendar";
 import { ease } from "@/components/motion";
-import { isBefore, nightsBetween, parseISODate } from "@/lib/date";
+import { isBefore, nightsBetween, parseISODate, toISODate } from "@/lib/date";
 import { houseRules } from "@/lib/site";
 import type { Stay } from "@/lib/stay";
 import type { Suite } from "@/lib/suites";
 
 const short = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const money = (n: number, currency = "USD") =>
+  n.toLocaleString("en-US", { style: "currency", currency, minimumFractionDigits: n % 1 ? 2 : 0 });
+
+type QuoteResponse =
+  | { ok: true; total: number; currency: string; lines: { label: string; amount: number }[]; nights: number }
+  | { ok: false; reason: string };
 
 function DateValue({ date }: { date: Date | null }) {
   return (
@@ -47,9 +53,10 @@ function DateValue({ date }: { date: Date | null }) {
 }
 
 /**
- * Phase 1: starts with the dates and guests from the visitor's search (if any);
- * the estimate uses the starting rate and "Book now" does nothing yet.
- * Phase 2 swaps the estimate for a live Hostaway quote and wires "Book now" to checkout.
+ * Starts with the dates and guests from the visitor's search (if any).
+ * With Hostaway + Stripe configured: greys out booked nights, shows Hostaway's
+ * live price, and "Book now" opens Stripe Checkout. Without keys it falls back
+ * to an estimate from the starting rate and booking is by request.
  */
 export default function BookingCard({ suite, initial = {} }: { suite: Suite; initial?: Stay }) {
   // Past check-in dates from an old link are ignored.
@@ -64,6 +71,63 @@ export default function BookingCard({ suite, initial = {} }: { suite: Suite; ini
 
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
   const subtotal = suite.priceFrom * nights;
+
+  // Live data: booked nights for the calendar, and whether online booking is on.
+  const [live, setLive] = useState<{ configured: boolean | null; blocked: Set<string> }>({ configured: null, blocked: new Set() });
+  useEffect(() => {
+    const ctl = new AbortController();
+    fetch(`/api/availability?suite=${suite.slug}`, { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((d: { configured?: boolean; blocked?: string[] }) =>
+        setLive({ configured: d.configured !== false, blocked: new Set(d.blocked ?? []) }),
+      )
+      .catch((e: Error) => e.name !== "AbortError" && setLive({ configured: false, blocked: new Set() }));
+    return () => ctl.abort();
+  }, [suite.slug]);
+
+  // Live quote for the chosen stay; keyed so stale answers are ignored.
+  const stayKey = live.configured && checkIn && checkOut ? `${toISODate(checkIn)}|${toISODate(checkOut)}|${guests}` : null;
+  const [quote, setQuote] = useState<{ key: string; data: QuoteResponse } | null>(null);
+  useEffect(() => {
+    if (!stayKey) return;
+    const ctl = new AbortController();
+    const [ci, co, g] = stayKey.split("|");
+    fetch(`/api/quote?${new URLSearchParams({ suite: suite.slug, checkIn: ci, checkOut: co, guests: g })}`, { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((data: QuoteResponse) => setQuote({ key: stayKey, data }))
+      .catch((e: Error) => {
+        if (e.name !== "AbortError") setQuote({ key: stayKey, data: { ok: false, reason: "We couldn’t load live prices. Please try again." } });
+      });
+    return () => ctl.abort();
+  }, [stayKey, suite.slug]);
+  const liveQuote = quote && quote.key === stayKey ? quote.data : null;
+  const quoting = !!stayKey && !liveQuote;
+
+  const [booking, setBooking] = useState(false);
+  const [bookError, setBookError] = useState<string | null>(null);
+
+  async function book() {
+    setBookError(null);
+    if (!checkIn || !checkOut) return setCalendar(true);
+    if (live.configured === false) {
+      return setBookError("Online booking opens soon — send us a request and we’ll confirm your dates.");
+    }
+    if (liveQuote && !liveQuote.ok) return setBookError(liveQuote.reason);
+    setBooking(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suite: suite.slug, checkIn: toISODate(checkIn), checkOut: toISODate(checkOut), guests }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (data.url) return window.location.assign(data.url); // keep the spinner while Stripe loads
+      setBookError(data.error ?? "Something went wrong. Please try again.");
+    } catch {
+      setBookError("Something went wrong. Please try again.");
+    }
+    setBooking(false);
+  }
 
   // Which date field the calendar is filling, for the brass underline.
   const activeField = calendar ? (checkIn && !checkOut ? "out" : "in") : null;
@@ -240,9 +304,11 @@ export default function BookingCard({ suite, initial = {} }: { suite: Suite; ini
                   singleMonth
                   checkIn={checkIn}
                   checkOut={checkOut}
+                  blockedNights={live.blocked}
                   onChange={(a, b) => {
                     setCheckIn(a);
                     setCheckOut(b);
+                    setBookError(null);
                     if (a && b) setCalendar(false);
                   }}
                   onDone={() => setCalendar(false)}
@@ -252,9 +318,55 @@ export default function BookingCard({ suite, initial = {} }: { suite: Suite; ini
           )}
         </AnimatePresence>
 
-        {/* Estimate */}
+        {/* Live price from Hostaway */}
         <AnimatePresence initial={false}>
-          {nights > 0 && (
+          {nights > 0 && live.configured && (
+            <motion.div
+              key="live"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.5, ease }}
+              className="overflow-hidden"
+            >
+              {quoting || !liveQuote ? (
+                <p className="mt-6 flex items-center gap-3 bg-bone p-5 text-sm text-ink-500" aria-live="polite">
+                  <Loader2 size={15} className="animate-spin text-brass-700" /> Checking live availability and price…
+                </p>
+              ) : liveQuote.ok ? (
+                <dl className="mt-6 space-y-3 bg-bone p-5 text-sm" aria-live="polite">
+                  {liveQuote.lines.map((l, i) => (
+                    <div key={i} className="flex justify-between gap-4 text-ink-500">
+                      <dt>{l.label}</dt>
+                      <dd className="tabular-nums">{money(l.amount, liveQuote.currency)}</dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between text-ink-500">
+                    <dt className="flex items-center gap-2">
+                      Platform service fee
+                      <span className="eyebrow rounded-full bg-paper px-2 py-0.5 text-[0.55rem] text-brass-700">Book direct</span>
+                    </dt>
+                    <dd className="tabular-nums">{money(0, liveQuote.currency)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between border-t border-line pt-3">
+                    <dt className="font-semibold">
+                      Total · {liveQuote.nights} night{liveQuote.nights > 1 ? "s" : ""}
+                    </dt>
+                    <dd className="font-display text-2xl tabular-nums">{money(liveQuote.total, liveQuote.currency)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="mt-6 flex items-start gap-3 border-l-2 border-brass-500 bg-bone p-5 text-sm text-ink" aria-live="polite">
+                  <Info size={15} className="mt-0.5 shrink-0 text-brass-700" /> {liveQuote.reason}
+                </p>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Estimate (no live connection) */}
+        <AnimatePresence initial={false}>
+          {nights > 0 && live.configured === false && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
@@ -287,20 +399,47 @@ export default function BookingCard({ suite, initial = {} }: { suite: Suite; ini
         </AnimatePresence>
 
         {/* Actions */}
-        {/* Booking integration arrives in phase 2; the button is inert until then. */}
         <button
           type="button"
-          className="group relative mt-6 flex w-full items-center justify-center gap-3 overflow-hidden bg-brass-300 py-4 text-xs font-semibold tracking-[0.22em] text-ink uppercase transition-colors duration-500 hover:text-white"
+          onClick={book}
+          disabled={booking || quoting || (!!liveQuote && !liveQuote.ok)}
+          aria-busy={booking}
+          className="group relative mt-6 flex w-full items-center justify-center gap-3 overflow-hidden bg-brass-300 py-4 text-xs font-semibold tracking-[0.22em] text-ink uppercase transition-colors duration-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:text-ink"
         >
-          <span className="absolute inset-0 translate-y-full bg-ink transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
-          <span className="relative">Book now</span>
-          <ArrowRight size={14} className="relative transition-transform duration-500 group-hover:translate-x-1" />
+          <span className="absolute inset-0 translate-y-full bg-ink transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-disabled:translate-y-full" />
+          {booking ? (
+            <>
+              <Loader2 size={14} className="relative animate-spin" />
+              <span className="relative">Opening secure checkout…</span>
+            </>
+          ) : (
+            <>
+              <span className="relative">{checkIn && checkOut ? "Book now" : "Choose dates"}</span>
+              <ArrowRight size={14} className="relative transition-transform duration-500 group-hover:translate-x-1" />
+            </>
+          )}
         </button>
-        <p className="mt-3 text-center text-xs text-ink-500">
-          You won&rsquo;t be charged yet.{" "}
-          <Link href="/contact" className="link-line pb-0.5 font-semibold text-ink">
-            Ask a question
-          </Link>
+        {bookError && (
+          <p role="alert" className="mt-3 text-center text-xs text-ink">
+            {bookError}{" "}
+            <Link href={`/contact?suite=${suite.unit}`} className="link-line pb-0.5 font-semibold">
+              Contact us
+            </Link>
+          </p>
+        )}
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-ink-500">
+          {live.configured ? (
+            <>
+              <Lock size={11} className="text-brass-700" /> Secure payment by Stripe · Review before you pay
+            </>
+          ) : (
+            <>
+              You won&rsquo;t be charged yet.{" "}
+              <Link href="/contact" className="link-line pb-0.5 font-semibold text-ink">
+                Ask a question
+              </Link>
+            </>
+          )}
         </p>
 
         <ul className="mt-6 space-y-2.5 border-t border-line pt-5 text-xs text-ink-500">
