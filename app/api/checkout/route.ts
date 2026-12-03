@@ -36,6 +36,8 @@ export async function POST(req: Request) {
 
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
+      // US guests: charge in USD only (no Adaptive Pricing currency picker).
+      adaptive_pricing: { enabled: false },
       line_items: [
         {
           quantity: 1,
