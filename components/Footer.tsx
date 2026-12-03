@@ -3,7 +3,7 @@ import { ArrowUp, Clock, Mail, MapPin, Phone, Star } from "lucide-react";
 import Logo from "@/components/Logo";
 import { DiamondDivider } from "@/components/Ornament";
 import { navLinks, site } from "@/lib/site";
-import { averageRating, totalReviews } from "@/lib/suites";
+import type { Hours, ReviewSummary } from "@/lib/live-suites";
 
 const directions = `https://www.google.com/maps/dir/?api=1&destination=${site.coords.lat},${site.coords.lng}`;
 
@@ -17,12 +17,13 @@ function Label({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function Footer() {
+export default function Footer({ hours, reviews }: { hours: Hours; reviews: ReviewSummary }) {
+  const { averageRating, totalReviews } = reviews;
   const contact = [
     { icon: Phone, label: site.phone, href: site.phoneHref },
     { icon: Mail, label: site.email, href: `mailto:${site.email}` },
     { icon: MapPin, label: site.location, href: directions, external: true, note: "Directions" },
-    { icon: Clock, label: `Check-in ${site.checkIn} · Check-out ${site.checkOut}` },
+    { icon: Clock, label: `Check-in ${hours.checkIn} · Check-out ${hours.checkOut}` },
   ];
   const links = [...navLinks, { href: "/policies", label: "House policies" }];
 

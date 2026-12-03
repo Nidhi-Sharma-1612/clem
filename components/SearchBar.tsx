@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import DateRangeCalendar from "@/components/DateRangeCalendar";
 import { ease } from "@/components/motion";
 import { nightsBetween, parseISODate, toISODate } from "@/lib/date";
-import { site } from "@/lib/site";
+import { useHours } from "@/components/HoursProvider";
 
 const MAX_GUESTS = 4;
 const short = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -78,6 +78,7 @@ export default function SearchBar({
   variant?: "hero" | "inline";
 }) {
   const router = useRouter();
+  const hours = useHours();
   const [checkIn, setCheckIn] = useState<Date | null>(() => (initial?.checkIn ? parseISODate(initial.checkIn) : null));
   const [checkOut, setCheckOut] = useState<Date | null>(() => (initial?.checkOut ? parseISODate(initial.checkOut) : null));
   const [guests, setGuests] = useState(initial?.guests ?? 2);
@@ -164,7 +165,7 @@ export default function SearchBar({
                 </>
               ) : (
                 <>
-                  <Clock size={13} className="text-brass-300" /> Check-in {site.checkIn} · Check-out {site.checkOut}
+                  <Clock size={13} className="text-brass-300" /> Check-in {hours.checkIn} · Check-out {hours.checkOut}
                 </>
               )}
             </motion.span>

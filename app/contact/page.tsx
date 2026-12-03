@@ -7,6 +7,7 @@ import { DiamondDivider } from "@/components/Ornament";
 import { Reveal, SplitText } from "@/components/motion";
 import { photos } from "@/lib/photos";
 import { site } from "@/lib/site";
+import { getHours } from "@/lib/live-suites";
 import { suites } from "@/lib/suites";
 
 export const metadata: Metadata = {
@@ -15,8 +16,8 @@ export const metadata: Metadata = {
 };
 
 /** Facts guests most often ask before booking — all from the house rules and listings. */
-const quickAnswers = [
-  { q: "Check-in & check-out", a: `From ${site.checkIn} · by ${site.checkOut}` },
+const quickAnswers = (hours: { checkIn: string; checkOut: string }) => [
+  { q: "Check-in & check-out", a: `From ${hours.checkIn} · by ${hours.checkOut}` },
   { q: "Arrival", a: "24-hour self check-in" },
   { q: "Parking", a: "Street parking nearby" },
   { q: "Laundry", a: "On-site, $2 per load" },
@@ -34,11 +35,12 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
     guests: one(sp.guests),
   };
 
+  const hours = await getHours();
   const details = [
     { icon: Phone, label: "Call us", value: site.phone, href: site.phoneHref },
     { icon: Mail, label: "Email", value: site.email, href: `mailto:${site.email}` },
     { icon: MapPin, label: "Find us", value: site.location },
-    { icon: Clock, label: "Check-in / out", value: `${site.checkIn} / ${site.checkOut}` },
+    { icon: Clock, label: "Check-in / out", value: `${hours.checkIn} / ${hours.checkOut}` },
   ];
 
   return (
@@ -105,7 +107,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
                 Quick answers
               </p>
               <dl className="mt-5 divide-y divide-line">
-                {quickAnswers.map(({ q, a }) => (
+                {quickAnswers(hours).map(({ q, a }) => (
                   <div key={q} className="flex items-baseline justify-between gap-6 py-3 text-sm">
                     <dt className="text-ink-500">{q}</dt>
                     <dd className="text-right font-medium text-ink">{a}</dd>

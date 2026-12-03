@@ -8,7 +8,7 @@ import { suites } from "@/lib/suites";
 import { parseStay, stayQuery } from "@/lib/stay";
 import { availableSuiteSlugs } from "@/lib/booking";
 import { hostawayConfigured } from "@/lib/hostaway";
-import { withLivePrices } from "@/lib/live-prices";
+import { getSuites } from "@/lib/live-suites";
 
 export const metadata: Metadata = {
   title: "Suites",
@@ -36,7 +36,7 @@ export default async function SuitesPage({ searchParams }: PageProps<"/suites">)
         ? ((await availableSuiteSlugs(checkIn, checkOut)) ?? ("error" as const))
         : ("off" as const)
       : undefined;
-  const liveSuites = await withLivePrices(suites);
+  const liveSuites = await getSuites();
 
   return (
     <>

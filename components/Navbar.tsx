@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Logo from "@/components/Logo";
 import { DiamondDivider } from "@/components/Ornament";
 import { ease } from "@/components/motion";
+import { useHours } from "@/components/HoursProvider";
 import { navLinks, site } from "@/lib/site";
 
 /** Pages that open on a full-bleed dark hero, where the bar starts transparent. */
@@ -15,6 +16,7 @@ const darkHeroPaths = ["/", "/about", "/explore", "/suites", "/gallery", "/conta
 
 export default function Navbar() {
   const pathname = usePathname();
+  const hours = useHours();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -208,7 +210,7 @@ export default function Navbar() {
                   </a>
                 </li>
                 <li className="flex items-center gap-3 text-white/55">
-                  <Clock size={15} className="text-brass-300" /> Check-in {site.checkIn} · Check-out {site.checkOut}
+                  <Clock size={15} className="text-brass-300" /> Check-in {hours.checkIn} · Check-out {hours.checkOut}
                 </li>
               </ul>
             </motion.div>

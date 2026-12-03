@@ -1,6 +1,6 @@
 import { addDays, toISODate } from "@/lib/date";
 import { getCalendar, hostawayConfigured } from "@/lib/hostaway";
-import { getSuite } from "@/lib/suites";
+import { getSuite } from "@/lib/live-suites";
 
 /**
  * GET /api/availability?suite=suite-316
@@ -8,15 +8,18 @@ import { getSuite } from "@/lib/suites";
  * `configured: false` means Hostaway keys aren't set (phase-1 behaviour).
  */
 export async function GET(req: Request) {
-  const suite = getSuite(new URL(req.url).searchParams.get("suite") ?? "");
+  const suite = await getSuite(new URL(req.url).searchParams.get("suite") ?? "");
   if (!suite) return Response.json({ error: "Unknown suite" }, { status: 404 });
   if (!hostawayConfigured()) return Response.json({ configured: false, blocked: [] });
 
   try {
     const today = new Date();
     const days = await getCalendar(suite.id, toISODate(today), toISODate(addDays(today, 365)));
+    const blocked = days.filter((d) => !d.available).map((d) => d.date);
+    // Suites that don't take same-day bookings: today can't be a check-in.
+    if (suite.sameDayBooking === false && !blocked.includes(toISODate(today))) blocked.unshift(toISODate(today));
     return Response.json(
-      { configured: true, blocked: days.filter((d) => !d.available).map((d) => d.date) },
+      { configured: true, blocked },
       { headers: { "Cache-Control": "private, max-age=60" } },
     );
   } catch (err) {

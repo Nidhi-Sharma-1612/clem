@@ -1,3 +1,4 @@
+import type { CancellationPolicy } from "@/lib/cancellation";
 import data from "@/lib/data/suites.json";
 
 /**
@@ -23,8 +24,13 @@ export interface Suite {
   /** Out of 5. */
   rating: number;
   reviews: number;
+  /** Hour of day, 0–23. */
   checkIn: number;
   checkOut: number;
+  /** Whether check-in today can be booked. Live from Hostaway; unset in the snapshot (treated as allowed). */
+  sameDayBooking?: boolean;
+  /** Direct-booking cancellation policy, live from Hostaway (default: lib/cancellation). */
+  cancellation?: CancellationPolicy;
   lat: number;
   lng: number;
   description: string;
@@ -42,6 +48,7 @@ export function getSuite(slug: string): Suite | undefined {
 export const featuredSlugs = ["suite-316", "suite-202", "suite-203", "suite-304", "suite-312", "suite-216"];
 export const featuredSuites = featuredSlugs.map((slug) => getSuite(slug)!).filter(Boolean);
 
+/** Snapshot figures; pages use the live ones from lib/live-suites. */
 export const totalReviews = suites.reduce((sum, s) => sum + s.reviews, 0);
 export const averageRating =
   Math.round((suites.reduce((sum, s) => sum + s.rating * s.reviews, 0) / totalReviews) * 10) / 10;
@@ -60,10 +67,14 @@ export function formatHour(h: number) {
  * the closest price with the same bedroom count, the best-rated suite, and a
  * neighbour on the same floor. Gaps are filled by closest price.
  */
-export function relatedSuites(current: Suite, exclude: Suite[] = []): { suite: Suite; reason: string }[] {
-  // `exclude` keeps out suites already shown nearby.
+export function relatedSuites(
+  current: Suite,
+  exclude: Suite[] = [],
+  all: Suite[] = suites,
+): { suite: Suite; reason: string }[] {
+  // `exclude` keeps out suites already shown nearby; `all` is the (live) list to pick from.
   const skip = new Set([current.slug, ...exclude.map((s) => s.slug)]);
-  const pool = suites.filter((s) => !skip.has(s.slug));
+  const pool = all.filter((s) => !skip.has(s.slug));
   const picked: { suite: Suite; reason: string }[] = [];
   const taken = (s: Suite) => picked.some((p) => p.suite.slug === s.slug);
   const byPrice = (a: Suite, b: Suite) => Math.abs(a.priceFrom - current.priceFrom) - Math.abs(b.priceFrom - current.priceFrom);

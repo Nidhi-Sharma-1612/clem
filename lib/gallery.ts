@@ -1,5 +1,5 @@
 import { photos } from "@/lib/photos";
-import { suites } from "@/lib/suites";
+import { suites as snapshot, type Suite } from "@/lib/suites";
 
 export type GalleryCategory = "building" | "area" | "suite";
 
@@ -20,7 +20,7 @@ const PER_SUITE = 5;
  * Curated gallery. The listings repeat the same façade shot many times, so the
  * building and local-area photos are picked by hand instead of taken wholesale.
  */
-export function galleryPhotos(): GalleryPhoto[] {
+export function galleryPhotos(suites: Suite[] = snapshot): GalleryPhoto[] {
   const building: GalleryPhoto[] = [photos.street, photos.entrance].map((p) => ({
     ...p,
     category: "building",

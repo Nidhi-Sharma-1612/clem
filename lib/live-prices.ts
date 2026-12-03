@@ -2,7 +2,7 @@ import "server-only";
 
 import { addDays, toISODate } from "@/lib/date";
 import { getCalendar, hostawayConfigured } from "@/lib/hostaway";
-import { suites, type Suite } from "@/lib/suites";
+import { suites } from "@/lib/suites";
 
 /** How far ahead "from" prices look for the lowest open night. */
 const WINDOW_DAYS = 90;
@@ -40,14 +40,4 @@ export async function liveFromPrices(): Promise<Map<number, number>> {
   }
   if (prices.size) memo = { at: Date.now(), prices };
   return prices;
-}
-
-/** Copies of the given suites with `priceFrom` replaced by the live rate where known. */
-export async function withLivePrices<T extends Suite>(list: T[]): Promise<T[]> {
-  const prices = await liveFromPrices();
-  return list.map((s) => (prices.has(s.id) ? { ...s, priceFrom: prices.get(s.id)! } : s));
-}
-
-export async function withLivePrice<T extends Suite>(suite: T): Promise<T> {
-  return (await withLivePrices([suite]))[0];
 }

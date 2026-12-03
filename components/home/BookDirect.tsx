@@ -15,7 +15,8 @@ const rows: { label: string; direct: string; platform: string; platformYes?: boo
   { label: "Who you talk to", direct: "Our team, directly", platform: "Platform messaging", platformYes: true },
 ];
 
-export default function BookDirect() {
+/** `cancellation`: the most common suite policy as one line, from Hostaway. */
+export default function BookDirect({ cancellation = "Full refund up to 14 days before arrival" }: { cancellation?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-120px" });
 
@@ -108,7 +109,7 @@ export default function BookDirect() {
           </div>
           <Reveal delay={0.9}>
             <p className="mt-4 text-xs text-white/40">
-              Same cancellation terms either way: full refund up to 14 days before arrival.
+              Same cancellation terms either way: {cancellation.charAt(0).toLowerCase() + cancellation.slice(1)}.
             </p>
           </Reveal>
         </div>

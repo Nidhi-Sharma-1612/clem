@@ -7,6 +7,7 @@ import DarkHero from "@/components/DarkHero";
 import Testimonials from "@/components/home/Testimonials";
 import { DiamondDivider } from "@/components/Ornament";
 import { ImageReveal, ParallaxImage, Reveal, SplitText } from "@/components/motion";
+import { getReviewSummary, getTestimonials } from "@/lib/live-suites";
 import { photos } from "@/lib/photos";
 
 export const metadata: Metadata = {
@@ -34,7 +35,11 @@ const details = [
   { photo: photos.bedroom316, caption: "Suite 316 · Warm-lit bedroom", className: "md:mt-48" },
 ];
 
-export default function AboutPage() {
+// Reviews come live from Hostaway; refresh hourly.
+export const revalidate = 3600;
+
+export default async function AboutPage() {
+  const [testimonials, reviews] = await Promise.all([getTestimonials(), getReviewSummary()]);
   return (
     <>
       <DarkHero
@@ -201,7 +206,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <Testimonials />
+      <Testimonials testimonials={testimonials} reviews={reviews} />
       <CtaBand />
     </>
   );

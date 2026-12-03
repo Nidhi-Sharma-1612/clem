@@ -3,8 +3,8 @@
 import { motion } from "framer-motion";
 import { Star } from "lucide-react";
 import { ease, Reveal, SplitText } from "@/components/motion";
-import { testimonials } from "@/lib/data/content";
-import { averageRating, suites, totalReviews } from "@/lib/suites";
+import type { ReviewSummary, Testimonial } from "@/lib/live-suites";
+import { suites } from "@/lib/suites";
 
 const initials = (name: string) =>
   name
@@ -12,8 +12,6 @@ const initials = (name: string) =>
     .map((p) => p[0])
     .join("")
     .replace(/\W/g, "");
-
-const [featured, ...rest] = testimonials;
 
 function Avatar({ name, dark = false }: { name: string; dark?: boolean }) {
   return (
@@ -25,7 +23,15 @@ function Avatar({ name, dark = false }: { name: string; dark?: boolean }) {
   );
 }
 
-export default function Testimonials() {
+/** `testimonials` and `reviews` are live from Hostaway (see lib/live-suites). */
+export default function Testimonials({
+  testimonials,
+  reviews: { averageRating, totalReviews },
+}: {
+  testimonials: Testimonial[];
+  reviews: ReviewSummary;
+}) {
+  const [featured, ...rest] = testimonials;
   return (
     <section className="bg-bone py-24 lg:py-32">
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8">
@@ -95,7 +101,7 @@ export default function Testimonials() {
           <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:col-span-2 lg:row-span-2">
             {rest.map((t, i) => (
               <motion.figure
-                key={t.name}
+                key={`${t.name}-${i}`}
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-60px 0px" }}

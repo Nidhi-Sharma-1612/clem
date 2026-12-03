@@ -9,7 +9,7 @@ import { nightsBetween, parseISODate } from "@/lib/date";
 import { bookingState, fulfilCheckout, type BookingState } from "@/lib/fulfil";
 import { site } from "@/lib/site";
 import { stripe, stripeConfigured } from "@/lib/stripe";
-import { getSuite } from "@/lib/suites";
+import { getHours, getSuite } from "@/lib/live-suites";
 
 export const metadata: Metadata = {
   title: "Your booking",
@@ -41,7 +41,7 @@ export default async function BookingConfirmedPage({
   }
 
   const m = session.metadata ?? {};
-  const suite = getSuite(m.suite ?? "");
+  const [suite, hours] = await Promise.all([getSuite(m.suite ?? ""), getHours()]);
   if (!suite || !m.checkIn || !m.checkOut) notFound();
 
   const paid = session.payment_status === "paid";
@@ -126,12 +126,12 @@ export default async function BookingConfirmedPage({
             <ul className="mt-10 space-y-3 border-t border-line pt-8 text-sm text-ink-500">
               <li className="flex items-center gap-3">
                 <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" />{" "}
-                Self check-in from {site.checkIn} — door details arrive before
+                Self check-in from {hours.checkIn} — door details arrive before
                 your stay.
               </li>
               <li className="flex items-center gap-3">
                 <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" />{" "}
-                Check-out by {site.checkOut}.
+                Check-out by {hours.checkOut}.
               </li>
               <li className="flex items-center gap-3">
                 <Mail size={14} className="shrink-0 text-brass-700" />{" "}
@@ -182,8 +182,8 @@ export default async function BookingConfirmedPage({
           </div>
           <dl className="divide-y divide-line border border-t-0 border-line bg-paper px-7 text-sm">
             {[
-              ["Check in", `${longDate(m.checkIn)} · from ${site.checkIn}`],
-              ["Check out", `${longDate(m.checkOut)} · by ${site.checkOut}`],
+              ["Check in", `${longDate(m.checkIn)} · from ${hours.checkIn}`],
+              ["Check out", `${longDate(m.checkOut)} · by ${hours.checkOut}`],
               [
                 "Stay",
                 `${nights} night${nights > 1 ? "s" : ""} · ${m.guests} guest${m.guests === "1" ? "" : "s"}`,

@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import DateRangeCalendar from "@/components/DateRangeCalendar";
 import { ease } from "@/components/motion";
 import { isBefore, nightsBetween, parseISODate, toISODate } from "@/lib/date";
-import { houseRules } from "@/lib/site";
+import { policySummary } from "@/lib/cancellation";
 import type { Stay } from "@/lib/stay";
-import type { Suite } from "@/lib/suites";
+import { formatHour, type Suite } from "@/lib/suites";
 
 const short = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const money = (n: number, currency = "USD") =>
@@ -447,10 +447,10 @@ export default function BookingCard({ suite, initial = {} }: { suite: Suite; ini
             <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" /> Best rate guaranteed — no Airbnb fees
           </li>
           <li className="flex items-center gap-3">
-            <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" /> {houseRules.cancellation[0]}
+            <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" /> {policySummary(suite.cancellation)}
           </li>
           <li className="flex items-center gap-3">
-            <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" /> Self check-in any time after {houseRules.checkIn}
+            <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" /> Self check-in any time after {formatHour(suite.checkIn)}
           </li>
         </ul>
       </div>

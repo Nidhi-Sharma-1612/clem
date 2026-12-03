@@ -1,17 +1,13 @@
 import Link from "next/link";
 import { ArrowRight, Ban, CigaretteOff, Clock, DoorOpen, KeyRound, Users, type LucideIcon } from "lucide-react";
 import { Reveal } from "@/components/motion";
+import { policySteps } from "@/lib/cancellation";
 import { formatHour, type Suite } from "@/lib/suites";
-
-/** Cancellation steps, from the listing policy (same as the House policies page). */
-const cancellation = [
-  { value: "100%", label: "refund", when: "Up to 14 days before arrival" },
-  { value: "50%", label: "refund", when: "Up to 7 days before arrival" },
-  { value: "None", label: "refunded", when: "Within 7 days of arrival" },
-];
 
 /** Suite-page "Good to know": arrival times, house rules and cancellation. */
 export default function HouseRules({ suite }: { suite: Suite }) {
+  // This suite's own policy from Hostaway.
+  const cancellation = policySteps(suite.cancellation);
   const rules: { icon: LucideIcon; title: string; note: string }[] = [
     { icon: Users, title: `Up to ${suite.guests} guests`, note: `${suite.bedrooms} bedroom${suite.bedrooms > 1 ? "s" : ""} · ${suite.beds} bed${suite.beds > 1 ? "s" : ""}` },
     { icon: KeyRound, title: "Self check-in", note: "Arrive whenever suits you" },
@@ -78,15 +74,24 @@ export default function HouseRules({ suite }: { suite: Suite }) {
       <div>
         <h3 className="eyebrow flex items-center gap-3 text-ink-500">
           <span className="h-px w-6 bg-brass-500" />
-          Cancellation
+          Cancellation · {suite.cancellation?.name ?? "Flexible"}
         </h3>
-        <ol className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-          <span aria-hidden="true" className="absolute top-[1.15rem] right-[16%] left-[16%] h-px bg-brass-500/40" />
+        <ol
+          className="relative mt-5 grid gap-2 sm:gap-3"
+          style={{ gridTemplateColumns: `repeat(${cancellation.length}, minmax(0, 1fr))` }}
+        >
+          {cancellation.length > 1 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-[1.15rem] h-px bg-brass-500/40"
+              style={{ left: `${50 / cancellation.length}%`, right: `${50 / cancellation.length}%` }}
+            />
+          )}
           {cancellation.map((c, i) => (
-            <Reveal key={c.value} delay={i * 0.08} y={16}>
+            <Reveal key={`${c.value}-${i}`} delay={i * 0.08} y={16}>
               <li className="flex h-full flex-col items-center text-center">
                 <span className="relative z-10 flex h-9 w-9 items-center justify-center bg-paper">
-                  <span className={`h-3 w-3 rotate-45 ${i === 2 ? "border border-brass-500" : "bg-brass-500"}`} />
+                  <span className={`h-3 w-3 rotate-45 ${c.final ? "border border-brass-500" : "bg-brass-500"}`} />
                 </span>
                 <div className="mt-3 w-full flex-1 border border-line bg-paper px-1.5 py-4 min-[400px]:px-2 sm:px-4 sm:py-5">
                   <p className="font-display text-2xl leading-none sm:text-4xl">{c.value}</p>

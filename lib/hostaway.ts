@@ -14,6 +14,8 @@ import "server-only";
  * defensively below; run `npm run check:integrations` with real keys to verify.
  */
 
+import type { CancellationPolicy } from "@/lib/cancellation";
+
 const BASE = "https://api.hostaway.com/v1";
 
 export class HostawayError extends Error {
@@ -162,6 +164,90 @@ async function listingInfo(
     currency: (listing.currencyCode || "USD").toUpperCase(),
     cleaningFee: Number.isFinite(fee) && fee > 0 ? fee : 0,
   };
+}
+
+/** A listing as Hostaway returns it with `includeResources=1` (only the fields we use). */
+export interface HostawayListing {
+  id: number;
+  description?: string | null;
+  personCapacity?: number | null;
+  bedroomsNumber?: number | null;
+  bathroomsNumber?: number | null;
+  bedsNumber?: number | null;
+  checkInTimeStart?: number | null;
+  checkOutTime?: number | null;
+  allowSameDayBooking?: number | null;
+  /** The policy for direct bookings (channel-specific ones are separate fields). */
+  cancellationPolicyId?: number | null;
+  listingAmenities?: { amenityName?: string }[];
+  listingImages?: { url?: string; sortOrder?: number }[];
+}
+
+/** Every listing in the account, with amenities and photos. */
+export async function listListings(): Promise<HostawayListing[]> {
+  const result = await hostaway<HostawayListing[]>("/listings", {
+    query: { limit: 200, includeResources: 1 },
+  });
+  if (!Array.isArray(result)) throw new HostawayError("Unexpected listings response");
+  return result;
+}
+
+/**
+ * A cancellation policy's refund steps. Returns null if it uses rules we can't
+ * state plainly (fixed amounts, events other than arrival), so the site never
+ * shows a policy that differs from what Hostaway applies.
+ */
+export async function getCancellationPolicy(id: number): Promise<CancellationPolicy | null> {
+  const p = await hostaway<{
+    id?: number;
+    name?: string;
+    cancellationPolicyItem?: { refundAmount?: number; refundType?: string; refundField?: string; timeDelta?: number; event?: string }[];
+  }>(`/cancellationPolicies/${id}`);
+  const items = p?.cancellationPolicyItem ?? [];
+  const readable = items.every(
+    (i) =>
+      i.event === "arrival" &&
+      i.refundType === "percentage" &&
+      (i.refundField ?? "totalPrice") === "totalPrice" &&
+      typeof i.refundAmount === "number" &&
+      typeof i.timeDelta === "number" &&
+      i.timeDelta <= 0,
+  );
+  if (!p?.name || !readable) return null;
+  return {
+    id,
+    name: p.name,
+    tiers: items
+      .filter((i) => i.refundAmount! > 0)
+      .map((i) => ({ refund: i.refundAmount!, days: Math.round((-i.timeDelta! / 86_400) * 100) / 100 }))
+      .sort((a, b) => b.days - a.days),
+  };
+}
+
+export interface HostawayReview {
+  listingMapId: number;
+  type?: string;
+  status?: string;
+  /** Out of 10. */
+  rating?: number | null;
+  publicReview?: string | null;
+  reviewerName?: string | null;
+  submittedAt?: string | null;
+  isHidden?: number | null;
+  isCancelled?: number | null;
+}
+
+/** Every review in the account (Hostaway pages them; its listing filter is unreliable). */
+export async function listReviews(): Promise<HostawayReview[]> {
+  const PAGE = 500;
+  const all: HostawayReview[] = [];
+  for (let offset = 0; offset < PAGE * 40; offset += PAGE) {
+    const page = await hostaway<HostawayReview[]>("/reviews", { query: { limit: PAGE, offset } });
+    if (!Array.isArray(page)) throw new HostawayError("Unexpected reviews response");
+    all.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return all;
 }
 
 // ---------------------------------------------------------------- calendar

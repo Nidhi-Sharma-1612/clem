@@ -20,7 +20,9 @@ import SectionNav from "@/components/policies/SectionNav";
 import { DiamondDivider } from "@/components/Ornament";
 import { Reveal, SplitText } from "@/components/motion";
 import { photos } from "@/lib/photos";
-import { houseRules, site } from "@/lib/site";
+import { defaultPolicy, policyKey, policySteps, type CancellationPolicy, type CancellationStep } from "@/lib/cancellation";
+import { getHours, getSuites, type Hours } from "@/lib/live-suites";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "House Policies",
@@ -29,9 +31,9 @@ export const metadata: Metadata = {
 
 type Item = { icon: LucideIcon; text: string };
 
-const arrival: Item[] = [
-  { icon: Clock, text: `Check-in from ${houseRules.checkIn}` },
-  { icon: DoorOpen, text: `Check-out by ${houseRules.checkOut}` },
+const arrival = (hours: Hours): Item[] => [
+  { icon: Clock, text: `Check-in from ${hours.checkIn}` },
+  { icon: DoorOpen, text: `Check-out by ${hours.checkOut}` },
   { icon: KeyRound, text: "24-hour self check-in" },
   { icon: Sunrise, text: "Free early check-in when available" },
 ];
@@ -48,12 +50,49 @@ const building: Item[] = [
   { icon: Car, text: "Street parking is available nearby" },
 ];
 
-/** Cancellation steps, from the listing policy. */
-const cancellation = [
-  { value: "100%", label: "refund", when: "Up to 14 days before arrival" },
-  { value: "50%", label: "refund", when: "Up to 7 days before arrival" },
-  { value: "None", label: "refunded", when: "Within 7 days of arrival" },
-];
+/** Suites grouped by their Hostaway cancellation policy, most common first. */
+async function policyGroups(): Promise<{ policy: CancellationPolicy; units: string[] }[]> {
+  const groups = new Map<string, { policy: CancellationPolicy; units: string[] }>();
+  for (const s of await getSuites()) {
+    const policy = s.cancellation ?? defaultPolicy;
+    const g = groups.get(policyKey(policy)) ?? { policy, units: [] };
+    g.units.push(s.unit);
+    groups.set(policyKey(policy), g);
+  }
+  return [...groups.values()].sort((a, b) => b.units.length - a.units.length);
+}
+
+function PolicyTimeline({ steps }: { steps: CancellationStep[] }) {
+  return (
+    <ol
+      className="relative mt-8 grid gap-4 sm:[grid-template-columns:var(--cols)]"
+      style={{ "--cols": `repeat(${steps.length}, minmax(0, 1fr))` } as React.CSSProperties}
+    >
+      {/* Timeline rule behind the steps */}
+      {steps.length > 1 && (
+        <span
+          aria-hidden="true"
+          className="absolute top-[1.15rem] hidden h-px bg-brass-500/40 sm:block"
+          style={{ left: `${50 / steps.length}%`, right: `${50 / steps.length}%` }}
+        />
+      )}
+      {steps.map((c, i) => (
+        <Reveal key={`${c.value}-${i}`} delay={i * 0.1} y={16}>
+          <li className="flex h-full flex-col items-center text-center">
+            <span className="relative z-10 flex h-9 w-9 items-center justify-center bg-paper">
+              <span className={`h-3 w-3 rotate-45 ${c.final ? "border border-brass-500" : "bg-brass-500"}`} />
+            </span>
+            <div className="mt-4 w-full flex-1 border border-line bg-paper p-6">
+              <p className="font-display text-5xl leading-none">{c.value}</p>
+              <p className="eyebrow mt-2 text-brass-700">{c.label}</p>
+              <p className="mt-4 text-sm text-ink-500">{c.when}</p>
+            </div>
+          </li>
+        </Reveal>
+      ))}
+    </ol>
+  );
+}
 
 const sections = [
   { id: "arrival", label: "Arrival & departure" },
@@ -94,7 +133,11 @@ function ItemList({ items }: { items: Item[] }) {
   );
 }
 
-export default function PoliciesPage() {
+// Check-in/out times come live from Hostaway; refresh hourly.
+export const revalidate = 3600;
+
+export default async function PoliciesPage() {
+  const [hours, policies] = await Promise.all([getHours(), policyGroups()]);
   return (
     <>
       <DarkHero
@@ -114,7 +157,7 @@ export default function PoliciesPage() {
         <div className="space-y-24 lg:col-span-8 lg:col-start-5">
           <section id="arrival" className="scroll-mt-28">
             <Heading n={1} eyebrow="Arrival & departure" title="Come and go with *ease.*" />
-            <ItemList items={arrival} />
+            <ItemList items={arrival(hours)} />
           </section>
 
           <div className="h-3">
@@ -131,25 +174,26 @@ export default function PoliciesPage() {
           </div>
 
           <section id="cancellation" className="scroll-mt-28">
-            <Heading n={3} eyebrow="Cancellation" title="Flexible when plans *change.*" />
-            <ol className="relative mt-12 grid gap-4 sm:grid-cols-3">
-              {/* Timeline rule behind the steps */}
-              <span aria-hidden="true" className="absolute top-[1.15rem] right-[16%] left-[16%] hidden h-px bg-brass-500/40 sm:block" />
-              {cancellation.map((c, i) => (
-                <Reveal key={c.value} delay={i * 0.1} y={16}>
-                  <li className="flex h-full flex-col items-center text-center">
-                    <span className="relative z-10 flex h-9 w-9 items-center justify-center bg-paper">
-                      <span className={`h-3 w-3 rotate-45 ${i === 2 ? "border border-brass-500" : "bg-brass-500"}`} />
-                    </span>
-                    <div className="mt-4 w-full flex-1 border border-line bg-paper p-6">
-                      <p className="font-display text-5xl leading-none">{c.value}</p>
-                      <p className="eyebrow mt-2 text-brass-700">{c.label}</p>
-                      <p className="mt-4 text-sm text-ink-500">{c.when}</p>
-                    </div>
-                  </li>
-                </Reveal>
-              ))}
-            </ol>
+            <Heading n={3} eyebrow="Cancellation" title={policies.length === 1 && policies[0].policy.tiers.length ? "Flexible when plans *change.*" : "Know before you *book.*"} />
+            {policies.length === 1 ? (
+              <>
+                <p className="mt-6 text-sm text-ink-500">
+                  {policies[0].policy.name} policy · applies to every suite when you book direct.
+                </p>
+                <PolicyTimeline steps={policySteps(policies[0].policy)} />
+              </>
+            ) : (
+              // Suites use different policies in Hostaway: show each, with its suites.
+              policies.map(({ policy, units }) => (
+                <div key={policyKey(policy)} className="mt-12 first-of-type:mt-10">
+                  <p className="eyebrow flex items-center gap-3 text-brass-700">
+                    <span className="h-1.5 w-1.5 rotate-45 bg-brass-500" />
+                    {policy.name} · Suite{units.length > 1 ? "s" : ""} {units.join(", ")}
+                  </p>
+                  <PolicyTimeline steps={policySteps(policy)} />
+                </div>
+              ))
+            )}
           </section>
 
           <div className="h-3">

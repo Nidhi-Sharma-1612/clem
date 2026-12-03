@@ -3,6 +3,7 @@ import CtaBand from "@/components/CtaBand";
 import DarkHero from "@/components/DarkHero";
 import GalleryGrid from "@/components/GalleryGrid";
 import { galleryPhotos } from "@/lib/gallery";
+import { getSuites } from "@/lib/live-suites";
 import { photos } from "@/lib/photos";
 
 export const metadata: Metadata = {
@@ -10,7 +11,11 @@ export const metadata: Metadata = {
   description: "Photos of the boutique suites, the historic building and downtown Klamath Falls, Oregon.",
 };
 
-export default function GalleryPage() {
+// Suite photos come live from Hostaway; refresh hourly.
+export const revalidate = 3600;
+
+export default async function GalleryPage() {
+  const suites = await getSuites();
   return (
     <>
       <DarkHero
@@ -21,7 +26,7 @@ export default function GalleryPage() {
         image={photos.living203}
         imagePosition="50% 70%"
       />
-      <GalleryGrid photos={galleryPhotos()} />
+      <GalleryGrid photos={galleryPhotos(suites)} />
       <CtaBand heading="Seen one you love? Make it *yours.*" image={photos.living316} />
     </>
   );

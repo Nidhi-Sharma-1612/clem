@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import SearchBar from "@/components/SearchBar";
 import { ease, SplitText } from "@/components/motion";
 import { photos } from "@/lib/photos";
-import { averageRating, suites, totalReviews } from "@/lib/suites";
+import type { ReviewSummary } from "@/lib/live-suites";
+import { suites } from "@/lib/suites";
 
 /** `pos` is the CSS object-position: interiors are anchored low so wide-angle ceilings and fans crop out. */
 const slides = [
@@ -18,7 +19,7 @@ const slides = [
 ];
 
 
-export default function Hero() {
+export default function Hero({ reviews: { averageRating, totalReviews } }: { reviews: ReviewSummary }) {
   const ref = useRef<HTMLDivElement>(null);
   const [[slide, dir], setSlide] = useState([0, 1]);
   const [paused, setPaused] = useState(false);
